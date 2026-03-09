@@ -1,0 +1,133 @@
+import { useState, useMemo } from "react";
+import { Search, Heart, Globe } from "lucide-react";
+import heroImage from "@/assets/hero-food.jpg";
+import { recipes, categories } from "@/data/recipes";
+import type { Recipe } from "@/data/recipes";
+import RecipeCard from "@/components/RecipeCard";
+import RecipeModal from "@/components/RecipeModal";
+import { useFavorites } from "@/hooks/use-favorites";
+import { useLang } from "@/hooks/use-lang";
+
+const Index = () => {
+  const [search, setSearch] = useState("");
+  const [activeCategory, setActiveCategory] = useState("All");
+  const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
+  const [showFavorites, setShowFavorites] = useState(false);
+  const { toggleFavorite, isFavorite, favorites } = useFavorites();
+  const { lang, setLang, t } = useLang();
+
+  const filtered = useMemo(() => {
+    return recipes.filter((r) => {
+      if (showFavorites && !favorites.has(r.id)) return false;
+      const matchesCategory = activeCategory === "All" || r.category === activeCategory;
+      const matchesSearch = r.title.toLowerCase().includes(search.toLowerCase()) ||
+        r.description.toLowerCase().includes(search.toLowerCase());
+      return matchesCategory && matchesSearch;
+    });
+  }, [search, activeCategory, showFavorites, favorites]);
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Language Switcher */}
+      <button
+        onClick={() => setLang(lang === "en" ? "te" : "en")}
+        className="fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-2 rounded-full bg-card/90 backdrop-blur-sm border border-border shadow-md text-sm font-medium text-foreground hover:bg-card transition-all"
+        aria-label="Change language"
+      >
+        <Globe className="w-4 h-4 text-primary" />
+        {lang === "en" ? "తెలుగు" : "English"}
+      </button>
+
+      {/* Hero */}
+      <section className="relative h-[70vh] min-h-[480px] flex items-center justify-center overflow-hidden">
+        <img src={heroImage} alt="Fresh ingredients" className="absolute inset-0 w-full h-full object-cover" />
+        <div className="hero-overlay absolute inset-0" />
+        <div className="relative z-10 text-center px-4 max-w-2xl">
+          <h1 className="font-display text-4xl md:text-6xl font-bold text-primary-foreground mb-4 drop-shadow-lg">
+            {t.heroTitle}
+          </h1>
+          <p className="text-primary-foreground/80 text-lg md:text-xl mb-8 font-light">
+            {t.heroSubtitle}
+          </p>
+          <div className="relative max-w-md mx-auto">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+            <input
+              type="text"
+              placeholder={t.searchPlaceholder}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-12 pr-4 py-3 rounded-full bg-background/95 backdrop-blur-sm text-foreground placeholder:text-muted-foreground border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Categories */}
+      <section className="container py-8">
+        <div className="flex flex-wrap gap-2 justify-center">
+          <button
+            onClick={() => { setShowFavorites(!showFavorites); }}
+            className={`px-5 py-2 rounded-full text-sm font-medium transition-all flex items-center gap-1.5 ${
+              showFavorites
+                ? "bg-destructive text-destructive-foreground shadow-sm"
+                : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+            }`}
+          >
+            <Heart className={`w-3.5 h-3.5 ${showFavorites ? "fill-current" : ""}`} />
+            {t.favorites}{favorites.size > 0 ? ` (${favorites.size})` : ""}
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setActiveCategory(cat)}
+              className={`px-5 py-2 rounded-full text-sm font-medium transition-all ${
+                activeCategory === cat && !showFavorites
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              }`}
+            >
+              {t.categories[cat] || cat}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Recipe Grid */}
+      <section className="container pb-16">
+        {filtered.length === 0 ? (
+          <p className="text-center text-muted-foreground py-16 text-lg">
+            {showFavorites ? t.noFavorites : t.noResults}
+          </p>
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {filtered.map((recipe, i) => (
+              <RecipeCard
+                key={recipe.id}
+                recipe={recipe}
+                index={i}
+                onClick={() => setSelectedRecipe(recipe)}
+                isFavorite={isFavorite(recipe.id)}
+                onToggleFavorite={() => toggleFavorite(recipe.id)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-border py-8 text-center text-sm text-muted-foreground">
+        <p>{t.footer}</p>
+      </footer>
+
+      <RecipeModal
+        recipe={selectedRecipe}
+        open={!!selectedRecipe}
+        onClose={() => setSelectedRecipe(null)}
+        isFavorite={selectedRecipe ? isFavorite(selectedRecipe.id) : false}
+        onToggleFavorite={() => selectedRecipe && toggleFavorite(selectedRecipe.id)}
+      />
+    </div>
+  );
+};
+
+export default Index;
